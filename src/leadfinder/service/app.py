@@ -108,14 +108,19 @@ def why(row) -> dict:
 
 
 def create_app(db_path=DEFAULT_DB, demo: Optional[bool] = None, writer: Optional[Writer] = None,
-               mailer: Optional[Mailer] = None) -> FastAPI:
+               mailer: Optional[Mailer] = None, sender: Optional[Sender] = None,
+               revisions: Optional[int] = None) -> FastAPI:
     """`demo`: on an empty database, fill it with synthetic practices and the demo logins. None reads
     LEADFINDER_DEMO (on unless set to 0). `writer`: who writes emails and call briefs on request; None picks Claude
     when a credential is set and the templates otherwise (writer.make_writer). `mailer`: what sends an approved
-    email; None reads LEADFINDER_SMTP_* (mailer.py), and with none of those set nothing sends."""
+    email; None reads LEADFINDER_SMTP_* (mailer.py), and with none of those set nothing sends. `sender`: the queue/outbox
+    send step; None reads LEADFINDER_SENDER, which is off unless set (sender.make_sender). `revisions`: how many times a
+    draft that fails the checks is rewritten, 0 to 2; None reads LEADFINDER_REVISIONS, 0 unless set (revision.py)."""
     conn = connect(db_path)
     writer = writer or make_writer()
     mailer = mailer or Mailer.from_env()
+    sender = sender if sender is not None else make_sender()
+    revisions = revision.revisions_from_env() if revisions is None else max(0, min(int(revisions), revision.MAX_REVISIONS))
     ml.ensure(conn)                     # the trained scorer: fitted on first start (a few seconds), then read from the database
     demo_mode = demo if demo is not None else os.environ.get("LEADFINDER_DEMO", "1") != "0"
     if demo_mode:
@@ -131,6 +136,7 @@ def create_app(db_path=DEFAULT_DB, demo: Optional[bool] = None, writer: Optional
     app.state.conn = conn
     app.state.writer = writer
     app.state.mailer = mailer
+    app.state.sender = sender
 
     def theme(request: Request) -> str:
         return request.cookies.get(THEME_COOKIE, "system")
