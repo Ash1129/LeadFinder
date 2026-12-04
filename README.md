@@ -33,7 +33,7 @@ as AuxoCase (the palette and type of ashwinprajeeth.com, light and dark themes),
 
 ### AI use and attribution
 
-The course allows AI use with attribution. Most of the brainstorm, the application code (including the scoring model, research agent, orchestration graph and evaluation tooling), the presentation deck and the technical report were produced with AI assistants, chiefly Claude (Claude Opus 5.5 through Claude Code), and were directed, reviewed and integrated by the team. At run time the product calls Anthropic's API (`claude-opus-5-5` by default) only to write emails and call briefs on request and to drive the research agent, and only with public business facts. The trained model uses scikit-learn and the orchestration uses LangGraph. The report's own AI attribution section gives the details.
+The course allows AI use with attribution. The team used Claude Code (Claude Opus 5.5 and Claude Sonnet 5.5) as a coding assistant for the application, scoring model, research agent, orchestration graph and evaluation tooling, and used Claude to draft the brainstorm, parts of the documentation, the presentation deck and the technical report. The team set the problem and scope, made the design decisions the report describes, divided the work by owner, reviewed and tested the assistants' output, integrated it through pull requests, and deployed the demo. At run time the product calls Anthropic's API (`claude-opus-5-5` by default) only to write emails and call briefs on request and to drive the research agent, and only with public business facts. The trained model uses scikit-learn and the orchestration uses LangGraph. The report's AI attribution appendix gives the details.
 
 ## Team handoff: brainstorm decisions and rubric
 
