@@ -52,7 +52,7 @@
 {% if blocked %}<p class="notice warn" role="alert"><b>Not approved.</b> The guardrail stopped this draft: {{ problems|join('; ') }}.</p>{% endif %}
 {% if sent_back %}<p class="notice" role="status"><b>Sent back and rewritten.</b> Claude rewrote the email from your note and the rewrite passed the checks. Read it again before you approve it.</p>{% endif %}
 {% if queued and outbox %}<p class="notice" role="status"><b>{{ 'Recorded, not sent.' if outbox.status == 'dry_run' else 'Handed to the sender.' }}</b> {{ outbox.detail|capitalize }}.</p>{% endif %}
-{% if send_error %}<p class="notice warn" role="alert"><b>Not queued.</b> {{ send_error }}</p>{% endif %}
+{% if queue_error %}<p class="notice warn" role="alert"><b>Not queued.</b> {{ queue_error }}</p>{% endif %}
 
 <hr class="rule">
 
@@ -147,6 +147,16 @@
         <summary>{{ 'The email as it was sent' if sent else 'The email as it will be sent' }}</summary>
         <div class="mailframe">{{ email_html(d.body, (sent.who or sent.username) if sent else me.name)|safe }}</div>
       </details>
+      {% endif %}
+      {% if d.status == 'approved' and sender %}
+      {% if outbox %}
+      <p class="small muted">In the outbox ({{ outbox.sender }}): {{ outbox.detail }} · {{ outbox.queued_at|when }} UTC</p>
+      {% elif can.act_on_leads %}
+      <form class="byline" method="post" action="/lead/{{ d.id }}/queue">
+        <p class="small muted">{% if sender.name == 'dry-run' %}Sending is in dry-run mode: this records the approved email in the outbox and sends nothing.{% else %}This hands the approved email to {{ sender.name }}.{% endif %}</p>
+        <button class="btn" type="submit" data-busy="Queuing…">{{ 'Queue it (dry run)' if sender.name == 'dry-run' else 'Send it' }}</button>
+      </form>
+      {% endif %}
       {% endif %}
       {% else %}
       <p class="muted">No email {{ 'was written for this lead' if d.status != 'new' else 'has been written for this lead yet' }}.</p>
