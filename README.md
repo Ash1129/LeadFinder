@@ -191,6 +191,9 @@ next version and put it to the scorecard:
 | `src/leadfinder/scoring.py` | the hand-set points table |
 | `src/leadfinder/outreach.py` | the template email and the checks (no patient data, no claims we can't back, the CAN-SPAM footer, nothing off the record) |
 | `src/leadfinder/writer.py` | who writes the email and the call brief: Claude through the Anthropic SDK, or the templates |
+| `src/leadfinder/revision.py` | draft, check, revise: at most two revisions told what the checks found, and the SDR's send-back with a note |
+| `src/leadfinder/sender.py` | the send step: off by default; `dry-run` records approved emails in an outbox and sends nothing |
+| `src/leadfinder/feedback.py` | the outreach feedback summary (approvals, edits, rejections, send-backs, draft-check failures) on the audit page and at `/api/outreach-feedback` |
 | `src/leadfinder/seed.py` | synthetic practices with valid-format NPIs, and their visits |
 | `src/leadfinder/npi.py` | the data agent: NPI registry client, practice-table builder, entity merge, and `TablePracticeDirectory` |
 | `data/npi_practices.json` | the practice table: real independent practices from the NPI registry, with provenance |
@@ -225,5 +228,5 @@ next version and put it to the scorecard:
   and scoring logic, not the research module or external sources.
 - An actual ingestion-time patient-data scrubber and approved company-identity source. The gate API only checks
   the caller's `patient_data_stripped` flag; it is not a privacy filter. Also open: per-node graph traces/retries,
-  draft revision/send-back, and feedback-driven scoring. Existing outreach checks are not a substitute for the
+  real sending (only a dry-run outbox exists) and feedback-driven scoring. Existing outreach checks are not a substitute for the
   proposed ingestion guardrail.
