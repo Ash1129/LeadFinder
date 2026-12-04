@@ -21,6 +21,20 @@ It is a FastAPI service with server-rendered Jinja2 pages and SQLite storage. Th
 as AuxoCase (the palette and type of ashwinprajeeth.com, light and dark themes), and their one script is
 `/assets/app.js` under a `script-src 'self'` policy.
 
+## Final status (ENMGT 4405 final project)
+
+- **Live demo:** https://leadfinder-mauve.vercel.app (SDR logins `riley` and `jo`, sales manager `morgan`; the password is on the login page). The deployed database is rebuilt on a cold start, so decisions can reset between visits.
+- **Technical report:** [docs/technical-report/technical-report.pdf](./docs/technical-report/technical-report.pdf), with its LaTeX source and figures under `docs/technical-report/` and `docs/report-assets/`. Narrated tutorial: [docs/leadfinder-tutorial.mp4](./docs/leadfinder-tutorial.mp4).
+- **Working in the deployed app:** visit-intent gate and identity review queue, trained scoring model beside a hand-set points table, call brief and Claude-written email on request, code checks on every draft, SDR approve/edit/reject with an audit log, and sending to a test mailbox only.
+- **Built and tested, not called by the app:** the bounded Claude research agent over 742 real NPI practices and the LangGraph orchestration (checkpointing, an approval pause, a two-revision cap, seven end states). Both run and are covered by tests, but FastAPI/SQLite does not invoke them yet.
+- **Not built:** an ingestion-time patient-data scrubber, a Claude intent summary, retraining on SDR decisions, and an LLM-judgment row in the benchmark. Every conversion label is simulated, so results compare scorers with one another and are not a forecast of real sales.
+- **Not merged:** the outreach revision loop, send-back and dry-run outbox are on the branch `gabriel/outreach`.
+- **Tests:** `python -m pytest -q`. The evaluation reports regenerate with `python -m leadfinder.evaluation --n 2000 --seed 42` and `python -m leadfinder.evaluation.npi_match --seed 42`.
+
+### AI use and attribution
+
+The course allows AI use with attribution. Most of the brainstorm, the application code (including the scoring model, research agent, orchestration graph and evaluation tooling), the presentation deck and the technical report were produced with AI assistants, chiefly Claude (Claude Opus 5.5 through Claude Code), and were directed, reviewed and integrated by the team. At run time the product calls Anthropic's API (`claude-opus-5-5` by default) only to write emails and call briefs on request and to drive the research agent, and only with public business facts. The trained model uses scikit-learn and the orchestration uses LangGraph. The report's own AI attribution section gives the details.
+
 ## Team handoff: brainstorm decisions and rubric
 
 **The brainstorm describes a target pipeline, not the current end-to-end application.** This checkout is a working
@@ -71,7 +85,8 @@ therefore needs a separately supplied, validated domain.
   whether/how to consume inferred visit hints and research facts, and how unknown EHR, partial research, and
   ambiguous candidates affect scores and reasons.
 - **Gabriel (@gabrielmaurad) — outreach:** use sourced research facts; confirm draft checks/revisions and approval
-  feedback. Sending stays disabled until its owner and provider are agreed.
+  feedback. Sending goes only to a test mailbox; the revision loop and send-back are on the unmerged branch
+  `gabriel/outreach`.
 - **Mahika (@ma2255-cu) — orchestration:** integrate the LangGraph prototype with FastAPI/SQLite and persisted
   review outcomes; confirm checkpointing, traces, retries, and routing for `human_review`, `partial`, and `failed`
   outcomes after owners confirm the input/output contracts. Do not send unresolved identities to research or
