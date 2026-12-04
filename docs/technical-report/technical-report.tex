@@ -52,7 +52,7 @@
 {\LARGE\bfseries LeadFinder}\\[6pt]
 {\large An AI lead finder for health-tech sales to independent medical practices}\\[12pt]
 Daniel Akinwale \quad Mahika Arora \quad Hanna Malet\\ Gabriel Maurad \quad Ashwin Prajeeth \quad Sasha Shkolnikov\\[4pt]
-{\small December 2026 \quad\textbullet\quad Live demo: \href{https://leadfinder-mauve.vercel.app}{leadfinder-mauve.vercel.app}}\\{\small SDR logins \code{riley} and \code{jo}, sales manager \code{morgan}; the password is on the login page}\\[6pt]{\small\itshape Prepared with Claude (Anthropic) from the team's inputs and the repository; see the AI attribution on page~\pageref{sec:ai-attribution} and who built what in Appendix~\ref{sec:team}.}
+{\small December 2026 \quad\textbullet\quad Live demo: \href{https://leadfinder-mauve.vercel.app}{leadfinder-mauve.vercel.app} \quad\textbullet\quad Code: \href{https://github.com/Ash1129/LeadFinder}{github.com/Ash1129/LeadFinder}}\\{\small SDR logins \code{riley} and \code{jo}, sales manager \code{morgan}; the password is on the login page}\\[6pt]{\small\itshape Prepared with Claude (Anthropic) from the team's inputs and the repository; see the AI attribution on page~\pageref{sec:ai-attribution} and who built what in Appendix~\ref{sec:team}.}
 \end{center}
 \vspace{4pt}
 
@@ -319,7 +319,7 @@ Member & Main contributions \\
 Ashwin Prajeeth & The web application and its deployment: FastAPI service, SQLite storage, logins and roles, the trained scoring model and its simulated history, the writer and draft checks, the audit log, SMTP test-mailbox sending, the Vercel deployment and the tutorial video \\
 Daniel Akinwale & The NPI practice table of 742 real practices and its directory adapter, the match cutoffs, and running the orchestration's research step offline against that table \\
 Gabriel Maurad & Outreach: the draft rewrite loop, SDR send-back, the dry-run outbox and the feedback summary \\
-Hanna Malet & The persona visit simulator and the evaluation of the gate, the page taxonomy and practice matching \\
+Hanna Malet & The persona visit simulator and the evaluation of the gate, the page taxonomy and practice matching; presented the first half of the final presentation \\
 Mahika Arora & The LangGraph orchestration (routing, approval pause, outcomes) and its tests, using the NPI table as the research directory, a real-practice pipeline test, and final integration: merging the report and outreach changes and the fixes for the merge that broke the lead pages \\
 Sasha Shkolnikov & The visit-intent gate and taxonomy v2, the identity-review queue and shared visit handoff, the first bounded research module, seeded demo cases, and this report with its figures \\
 \bottomrule
@@ -374,7 +374,7 @@ demo-v6 & 5,600 & 77.9\% & 0.810 & 0.656 & 1.7 pts & Live \\
 
 \section{Reproducing the results}
 
-{\sloppy The demo screenshots were taken from a fresh local database with the template writer, following the run instructions in the repository's README; a narrated two-minute tutorial of the demo is in \code{docs/leadfinder-tutorial.mp4}. The test suite runs with \code{python -m pytest -q}. The gate, taxonomy and matching evaluation is produced by \code{python -m leadfinder.evaluation --n 2000 --seed 42}, which writes \code{docs/evaluation-report.md}, and matching on real NPI names by \code{python -m leadfinder.evaluation.npi\_match --seed 42}, which writes \code{docs/npi-match-report.md}. The system prompts for the writer and the research agent are the \code{SYSTEM} and \code{RESEARCH\_SYSTEM} constants in \code{src/leadfinder/writer.py} and \code{research.py}. Charts and diagrams are in \code{docs/report-assets/}. This report is typeset from \code{docs/technical-report/technical-report.tex} with \code{tectonic} or \code{pdflatex}.\par}
+{\sloppy The code, data snapshot and evaluation tooling are in the repository at \href{https://github.com/Ash1129/LeadFinder}{github.com/Ash1129/LeadFinder}. The demo screenshots were taken from a fresh local database with the template writer, following the run instructions in the repository's README; a narrated two-minute tutorial of the demo is in \code{docs/leadfinder-tutorial.mp4}. The test suite runs with \code{python -m pytest -q}. The gate, taxonomy and matching evaluation is produced by \code{python -m leadfinder.evaluation -{}-n 2000 -{}-seed 42}, which writes \code{docs/evaluation-report.md}, and matching on real NPI names by \code{python -m leadfinder.evaluation.npi\_match -{}-seed 42}, which writes \code{docs/npi-match-report.md}. The system prompts for the writer and the research agent are the \code{SYSTEM} and \code{RESEARCH\_SYSTEM} constants in \code{src/leadfinder/writer.py} and \code{research.py}. Charts and diagrams are in \code{docs/report-assets/}. This report is typeset from \code{docs/technical-report/technical-report.tex} with \code{tectonic} or \code{pdflatex}.\par}
 
 
 \end{document}
