@@ -215,7 +215,7 @@ def create_app(db_path=DEFAULT_DB, demo: Optional[bool] = None, writer: Optional
         kw.setdefault("can_send_back", revision.can_revise(writer))
         kw.setdefault("sender", sender)
         kw.setdefault("outbox", dict(outbox) if outbox else None)
-        base = dict(nav="leads", d=d, visits=visits, history=history, drafted=drafted, sent_back=False, queued=False, send_error="",
+        base = dict(nav="leads", d=d, visits=visits, history=history, drafted=drafted, sent_back=False, queued=False, send_error="", queue_error="",
                     problems=outreach.check(d["subject"], d["body"]) if drafted else [],
                     token=lead_token(conn, d["id"]), reject_reasons=REJECT_REASONS, stale=False, done="", wrote="",
                     write_error="", blocked=False, now=time.time(),
@@ -689,8 +689,8 @@ def create_app(db_path=DEFAULT_DB, demo: Optional[bool] = None, writer: Optional
                       f"{drafted.revisions} revision{'s' if drafted.revisions != 1 else ''} after the checks", time.time()))
         return RedirectResponse(f"/lead/{lead_id}?sentback=1", status_code=303)
 
-    @app.post("/lead/{lead_id}/send")
-    def send(request: Request, lead_id: int):
+    @app.post("/lead/{lead_id}/queue")
+    def queue_email(request: Request, lead_id: int):
         """Hand an approved email to the send step. Off unless LEADFINDER_SENDER is set; the only sender today is the
         dry run, which records the message in the outbox and sends nothing. Once per lead."""
         me = allow(request, "act_on_leads")
@@ -705,7 +705,7 @@ def create_app(db_path=DEFAULT_DB, demo: Optional[bool] = None, writer: Optional
         try:
             receipt = sender.send(message)
         except SendError as e:
-            return lead_page(request, d, status_code=422, send_error=f"{str(e)[:1].upper()}{str(e)[1:]}.")
+            return lead_page(request, d, status_code=422, queue_error=f"{str(e)[:1].upper()}{str(e)[1:]}.")
         conn.execute("INSERT OR IGNORE INTO outbox(lead_id, to_name, to_email, subject, body, sender, status, detail, queued_by, queued_at) "
                      "VALUES(?,?,?,?,?,?,?,?,?,?)",
                      (lead_id, message.to_name, message.to_email, message.subject, message.body, sender.name, receipt.status,

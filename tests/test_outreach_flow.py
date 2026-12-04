@@ -56,7 +56,7 @@ def test_template_app_has_no_send_back_and_no_send_button(app, sdr):
     page = sdr.get(f"/lead/{lead_id}").text
     assert "Approve the email" in page and "send-back" not in page and "Send back" not in page
     assert sdr.post(f"/lead/{lead_id}/send-back", data={"note": "shorter", "seen": seen(sdr, lead_id)}).status_code == 400
-    assert sdr.post(f"/lead/{lead_id}/send").status_code == 404                          # sending is off by default
+    assert sdr.post(f"/lead/{lead_id}/queue").status_code == 404                          # sending is off by default
     assert count(app, "SELECT COUNT(*) FROM draft_attempts WHERE lead_id=? AND passed=1 AND kept=1", lead_id) == 1
 
 
@@ -147,13 +147,13 @@ def test_a_decided_lead_cannot_be_sent_back(full_app, full_fake):
 def test_an_approved_email_can_be_queued_once_and_is_never_sent(full_app, full_fake):
     sdr, lead = login(TestClient(full_app)), top_lead(full_app)
     write(sdr, full_fake, lead, good(lead["name"]))
-    assert sdr.post(f"/lead/{lead['id']}/send", follow_redirects=False).headers["location"].endswith("stale=1")   # not approved yet
+    assert sdr.post(f"/lead/{lead['id']}/queue", follow_redirects=False).headers["location"].endswith("stale=1")   # not approved yet
     row = full_app.state.conn.execute("SELECT subject, body FROM leads WHERE id=?", (lead["id"],)).fetchone()
     sdr.post(f"/lead/{lead['id']}/approve", data={"subject": row["subject"], "body": row["body"], "seen": seen(sdr, lead["id"])})
     assert "Queue it (dry run)" in sdr.get(f"/lead/{lead['id']}").text
-    r = sdr.post(f"/lead/{lead['id']}/send", follow_redirects=False)
+    r = sdr.post(f"/lead/{lead['id']}/queue", follow_redirects=False)
     assert r.headers["location"].endswith("queued=1")
-    sdr.post(f"/lead/{lead['id']}/send")
+    sdr.post(f"/lead/{lead['id']}/queue")
     out = full_app.state.conn.execute("SELECT * FROM outbox WHERE lead_id=?", (lead["id"],)).fetchall()
     assert len(out) == 1 and out[0]["status"] == "dry_run" and out[0]["sender"] == "dry-run" and out[0]["queued_by"] == "riley"
     page = sdr.get(f"/lead/{lead['id']}?queued=1").text
