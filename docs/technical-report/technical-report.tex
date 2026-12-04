@@ -1,7 +1,7 @@
-\documentclass[11pt]{article}
-\usepackage[letterpaper,margin=1in]{geometry}
+\documentclass[10pt]{article}
+\usepackage[letterpaper,margin=0.9in]{geometry}
 \usepackage[T1]{fontenc}
-\usepackage{newtxtext,newtxmath}
+\IfFileExists{newtxtext.sty}{\usepackage{newtxtext,newtxmath}}{\usepackage{mathptmx}}
 \usepackage{microtype}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -52,12 +52,12 @@
 {\LARGE\bfseries LeadFinder}\\[6pt]
 {\large An AI lead finder for health-tech sales to independent medical practices}\\[12pt]
 Daniel Akinwale \quad Mahika Arora \quad Hanna Malet\\ Gabriel Maurad \quad Ashwin Prajeeth \quad Sasha Shkolnikov\\[4pt]
-{\small November 2026 \quad\textbullet\quad Live demo: \href{https://leadfinder-mauve.vercel.app}{leadfinder-mauve.vercel.app}}\\{\small SDR logins \code{riley} and \code{jo}, sales manager \code{morgan}; the password is on the login page}\\[6pt]{\small\itshape Written by Claude (Anthropic) from the team's inputs, much of which, including the brainstorm and the demo's code, was itself AI-generated; see the AI attribution on page~\pageref{sec:ai-attribution}.}
+{\small December 2026 \quad\textbullet\quad Live demo: \href{https://leadfinder-mauve.vercel.app}{leadfinder-mauve.vercel.app}}\\{\small SDR logins \code{riley} and \code{jo}, sales manager \code{morgan}; the password is on the login page}\\[6pt]{\small\itshape Prepared with Claude (Anthropic) from the team's inputs and the repository; see the AI attribution on page~\pageref{sec:ai-attribution} and who built what in Appendix~\ref{sec:team}.}
 \end{center}
 \vspace{4pt}
 
 \begin{abstract}
-\noindent LeadFinder ranks independent medical practices by their chance of buying a health-tech product, so that a sales development rep (SDR) contacts the right practice first, and it drafts outreach that a person approves before anything is sent. The system is a FastAPI service with SQLite storage that combines a deterministic visit-intent gate, a logistic regression over 21 practice and visit facts, Claude for the first email and call brief, code checks on every draft, and a logged human decision on every lead. A bounded Claude research agent over a table of 742 real practices from the public NPI registry, and a fixed LangGraph graph that orchestrates the whole pipeline, are built and tested but not yet called by the web app. On 2,400 held-out simulated leads the model's top tenth converts at 77.9\% against a 28.7\% base rate, a 2.72$\times$ lift, with a calibration error of 1.7 points; testing also reduced browser false passes at the gate from 15.7\% to 0\% and raised correct practice matches on real registry names from 63.1\% to 91.5\% with no wrong matches. Since every conversion label is simulated, these results compare scorers with one another and confirm that each module behaves as designed, rather than forecasting real sales.
+\noindent LeadFinder ranks independent medical practices by their chance of buying a health-tech product, so that a sales development rep (SDR) contacts the right practice first, and it drafts outreach that a person approves before anything is sent. The system is a FastAPI service with SQLite storage that combines a deterministic visit-intent gate, a logistic regression over 21 practice and visit facts, Claude for the first email and call brief, code checks on every draft (with a bounded rewrite loop and an SDR send-back), and a logged human decision on every lead. A bounded Claude research agent over a table of 742 real practices from the public NPI registry, and a fixed LangGraph graph that orchestrates the whole pipeline, are built and tested but not yet called by the web app. On 2,400 held-out simulated leads the model's top tenth converts at 77.9\% against a 28.7\% base rate, a 2.72$\times$ lift, with a calibration error of 1.7 points; testing also reduced browser false passes at the gate from 15.7\% to 0\% and raised correct practice matches on real registry names from 63.1\% to 91.5\% with no wrong matches among practices in the directory. Since every conversion label is simulated, these results compare scorers with one another and confirm that each module behaves as designed, rather than forecasting real sales.
 \end{abstract}
 
 \section{Problem statement and motivation}
@@ -70,7 +70,7 @@ Existing tools do not close this gap at a price a small seller can pay. HubSpot 
 
 \section{From research to design}
 
-Each finding from our brainstorm and proposal became a concrete design decision, and each decision can be seen on a specific page of the demo. The project moved from a brainstorm in early November that mapped how B2B leads move from tracker to marketing to SDR, through a proposal on November 8 that split the work into one role per manual hand-off, to architecture notes on November 14 and a build from November 15 to 18. The largest pivot came between the first two stages, when competitive research showed that HubSpot already drafts outreach with an AI agent; the project's edge then had to be the data and the honesty of the score rather than automation for its own sake.
+Each finding from our brainstorm and proposal became a design decision that can be seen in the demo. The project moved from a brainstorm in early November, through a proposal on November 8 that split the work into one role per manual hand-off, to architecture notes on November 14, a build from November 15 to 18, and final merges and fixes on December 3. The largest pivot came when competitive research showed that HubSpot already drafts outreach with an AI agent, so the project's edge had to be the data and the honesty of the score rather than automation for its own sake.
 
 The first finding was that generic tools ignore what defines a practice, so LeadFinder scores on specialty, size and EHR drawn from the public NPI registry. The second was that healthcare purchases involve several people and that reps will not act on a score they cannot check, so every score in the app lists the facts that moved it and where each fact came from. The third came from a vendor comparison reporting 8 to 15\% reply rates for human-plus-AI outreach against 1 to 3\% for fully autonomous agents, which is why an SDR approves, edits or rejects every email rather than the system sending on its own.\footnote{This also follows the Week~4 lecture's summary slide: ``consider human-in-the-loop: agents accomplish tasks, humans make decisions.''} The fourth was regulatory: email to practices is a CAN-SPAM question rather than a HIPAA one as long as no patient data enters, so only public business facts reach a model and every draft carries a postal address and an opt-out. The fifth was that buying intent shows in which pages a visitor reads, which became the tiered, rule-based visit-intent gate.
 
@@ -87,7 +87,7 @@ LeadFinder runs one lead through nine steps in a fixed order, and only three of 
 \label{fig:workflow}
 \end{figure}
 
-Two choices in Figure~\ref{fig:workflow} carry most of the reliability argument. First, orchestration is a fixed graph rather than an LLM supervisor, following the graph pattern from the course,\footnote{ENMGT 5405/4405, Week~6 lecture, ``Emotions and Multi Agents,'' slides ``Graph Multi Agent Pattern'': a deterministic directed graph in which nodes are agents or code, state is global and edges are conditional traversals. LangGraph, the course's framework for this pattern, is covered in the Week~7 lecture, ``LangGraph.''} since the order of steps never changes and a supervisor would add a point of failure without adding judgment. Second, the only loops are bounded: the research agent stops after 10 tool calls,\footnote{The cap sits at the top of the range the course gives for a single agent: ENMGT 5405/4405, Week~7 lecture, ``LangGraph,'' slide ``Deep Agents'' (a classic ReAct agent is ``genuinely good at relatively simple tasks'' at ``3 to 10 tool calls per run''). The Week~4 lecture, ``AI Agents,'' shows the same default of 10 turns in OpenAI's agent SDK.} and a draft that fails its checks is rewritten at most twice before it goes to a person, so a lead can neither cycle indefinitely nor be sent without an approval. The intent gate also has two exits besides research. A visitor with real intent whose practice cannot be identified goes to an SDR identity-review queue instead of being dropped, and low-intent traffic stops with a logged reason.
+Two choices in Figure~\ref{fig:workflow} carry most of the reliability argument. First, orchestration is a fixed graph rather than an LLM supervisor, following the graph pattern from the course,\footnote{ENMGT 5405/4405, Week~6 lecture, ``Emotions and Multi Agents,'' slides ``Graph Multi Agent Pattern'': a deterministic directed graph in which nodes are agents or code, state is global and edges are conditional traversals. LangGraph, the course's framework for this pattern, is covered in the Week~7 lecture, ``LangGraph.''} since the order of steps never changes and a supervisor would add a point of failure without adding judgment. Second, the only loops are bounded: the research agent stops after 10 tool calls,\footnote{The cap sits at the top of the range the course gives for a single agent: ENMGT 5405/4405, Week~7 lecture, ``LangGraph,'' slide ``Deep Agents'' (a classic ReAct agent is ``genuinely good at relatively simple tasks'' at ``3 to 10 tool calls per run''). The Week~4 lecture, ``AI Agents,'' shows the same default of 10 turns in OpenAI's agent SDK.} and a draft that fails its checks is rewritten at most twice before it goes to a person (in the web app this loop is a setting that applies only when Claude writes the draft; the graph has the same cap), so a lead can neither cycle indefinitely nor be sent without an approval. The intent gate also has two exits besides research. A visitor with real intent whose practice cannot be identified goes to an SDR identity-review queue instead of being dropped, and low-intent traffic stops with a logged reason.
 
 \begin{figure}[htbp]
 \centering
@@ -96,7 +96,7 @@ Two choices in Figure~\ref{fig:workflow} carry most of the reliability argument.
 \label{fig:architecture}
 \end{figure}
 
-As Figure~\ref{fig:architecture} shows, the deployed system is a single FastAPI service with server-rendered pages and SQLite storage, hosted on Vercel, with password logins under two roles, SDR and sales manager. It takes three inputs: website visits, simulated from five buyer personas since we have no tracking feed; the practice record, drawn from 40 synthetic practices by default or from 742 real NPI practices with one setting; and, for the research agent only, a matched practice's own homepage. Anthropic's API is called only for writing on request and for the research agent's decisions, and in both cases it sees public business facts and never a patient field.
+As Figure~\ref{fig:architecture} shows, the deployed system is a single FastAPI service with server-rendered pages and SQLite storage, hosted on Vercel, with password logins under two roles, SDR and sales manager. It takes three inputs: website visits, simulated from five buyer personas since we have no tracking feed; the practice record, drawn from 40 synthetic practices by default or from 742 real NPI practices with one setting; and, for the research agent only, a matched practice's own homepage. Anthropic's API is called only for writing or rewriting on request and for the research agent's decisions, and in both cases it sees public business facts and never a patient field.
 
 The right-hand side of Figure~\ref{fig:architecture} is the agentic research path. A LangGraph graph runs the gate, the research agent, scoring, checked drafting and approval routing, and ends every lead in exactly one of seven states: awaiting approval, sent, rejected, partial, review queue, stopped, or blocked when patient data was not stripped. State is checkpointed per lead, so a lead can wait at the approval step for days and resume where it stopped, and a lead the SDR never answers simply stays paused rather than being sent. Its research step already runs against the NPI table offline, so connecting the graph to the web app is the main integration step that remains.
 
@@ -121,8 +121,9 @@ Lead score & Trained ML model & Learns from outcomes, is measurable, explains ea
 Points table & Code (hand-set) & Today's marketing baseline, shown beside the model & Live \\
 Email and call brief & Claude & Personal language written from public facts & Live, on request \\
 Draft checks & Code & No patient data, no unbacked claims, CAN-SPAM footer & Live \\
-Approve or reject & Person (SDR) & Hybrid outreach beats autonomous, and someone is accountable & Live \\
-Send & Code (SMTP) & Only after approval, only to a test mailbox & Built, test only \\
+Rewrite and send-back & Claude, at most 2 each & Language fixes need the model; code decides when to stop & Live with Claude; loop off by default \\
+Approve, send back or reject & Person (SDR) & Hybrid outreach beats autonomous, and someone is accountable & Live \\
+Send & Code (SMTP or dry-run outbox) & Only after approval, never to a practice & Built, test only \\
 Orchestration & LangGraph (code) & The order never changes, so no LLM supervisor & Built, not wired \\
 \bottomrule
 \end{tabularx}
@@ -140,7 +141,7 @@ The case the original plan missed was a visitor with clear buying intent whose p
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.72\textwidth]{demo-visit-review.png}
+\includegraphics[width=0.6\textwidth]{demo-visit-review.png}
 \caption{Demo, visit review queue: scrubbed visits that met the intent rule but whose practice is unknown or below the 0.5 confidence cutoff. Demo cases are labeled as synthetic.}
 \label{fig:review}
 \end{figure}
@@ -195,7 +196,7 @@ No email exists until an SDR asks for one, so a lead that is about to be rejecte
 \label{fig:decide}
 \end{figure}
 
-The SDR then approves the email, optionally after editing it, which reruns the checks, or rejects the lead with a reason and an optional note. If a colleague decided the same lead while it was open, the second decision is refused and the page shows the first. Every decision is written to an audit log that only the sales manager can read (Figure~\ref{fig:decide}b). Sending is the most recent addition: once a mailbox is configured, an approved email can be sent once, under the seller's header and logo, but only to a designated test address and never to the practice itself.
+When a draft fails the checks and the app is set to revise (\code{LEADFINDER\_REVISIONS}, off unless set), Claude is asked to rewrite it at most twice, each time told exactly what the checks found, and every attempt is logged; the template writer cannot take a note, so it is called once. The SDR then approves the email, optionally after editing it, which reruns the checks, sends it back to Claude with a short note (at most twice per lead, and the rewrite passes the same checks), or rejects the lead with a reason and an optional note. If a colleague decided the same lead while it was open, the second decision is refused and the page shows the first. Every decision is written to an audit log that only the sales manager can read (Figure~\ref{fig:decide}b). Sending is the most recent addition and has two forms. Once an SMTP mailbox is configured, an approved email can be sent once, under the seller's header and logo, but only to a designated test address and never to the practice itself; and a separate dry-run sender (\code{LEADFINDER\_SENDER=dry-run}) records an approved email in an outbox table without opening any network connection. A feedback summary for the sales manager, on the audit page and at \code{/api/outreach-feedback}, counts approvals as drafted, approvals after editing, rejections, send-backs and draft-check failures by kind; it is evidence for evaluation and does not retrain anything.
 
 \section{AI tools}
 
@@ -203,7 +204,7 @@ AI appears in three places in the product, and the same principle governs each o
 
 \section{Testing methodology}
 
-We tested at three levels: automated tests of each module's behavior, a simulated ground truth for the gate and practice matching, and a held-out benchmark for the scorer. The repository's 177 automated tests, all passing at the time of writing, cover the gate and its privacy boundary, the review queue, the research agent's safeguards against a fake directory, each of the graph's seven outcomes, the NPI adapter, the draft checks, roles and sending, and they never call the Anthropic API or open a mail connection, so they are deterministic and free to run.
+We tested at three levels: automated tests of each module's behavior, a simulated ground truth for the gate and practice matching, and a held-out benchmark for the scorer. The repository's 181 automated test functions in 15 files cover the gate and its privacy boundary, the review queue, the research agent's safeguards against a fake directory, each of the graph's seven outcomes, the NPI adapter, the draft checks and rewrite loop, send-back, the dry-run outbox, roles and sending, and they never call the Anthropic API or open a mail connection, so they are deterministic and free to run.
 
 The gate and the matching cannot be judged without knowing the right answer for each visitor, so the evaluation uses a persona simulator whose ground truth is generated separately and never enters lead state. It creates 2,000 visitors from five personas (browsers 45\%, researchers 20\%, ready-to-buy visitors 10\%, administrators 15\% and owners 10\%) over 400 synthetic practices, labels browsers as should-not-pass and everyone else as should-pass, and samples whether each visitor is identified from assumed rates for each persona. From this we measure gate recall, browser false passes, page-category accuracy and match accuracy. Matching was then rerun on real registry names: each of the 742 practices is queried with four name forms (the registry name, the name without its legal suffix, a casual form and a typo), each with and without a location, which gives 4,152 queries for practices in the directory and 1,784 for the 30\% of practices held out of it.
 
@@ -218,7 +219,7 @@ As Figure~\ref{fig:odds} shows, the model learned a sensible structure from the 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.6\textwidth]{chart-odds.pdf}
+\includegraphics[width=0.5\textwidth]{chart-odds.pdf}
 \caption{Odds multiplier for each of the 21 facts in the live model.}
 \label{fig:odds}
 \end{figure}
@@ -246,18 +247,18 @@ Role in the app & Shown beside the model & Ranks the leads & Reported, not used 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.5\textwidth]{chart-calibration.pdf}
+\includegraphics[width=0.45\textwidth]{chart-calibration.pdf}
 \caption{Calibration on the 2,400 held-out simulated leads, in six equal groups by predicted chance.}
 \label{fig:bench}
 \end{figure}
 
 \subsection{What testing changed}
 
-Testing did not merely confirm the design; it changed it several times, as Figure~\ref{fig:iter} shows. The first page taxonomy let 15.7\% of identified browsers through the gate, because a blog post about pricing looked like a pricing page and a careers posting for a billing specialist looked like a billing page. Classifying pages by site section before keywords reduced browser false passes to 0\% and raised should-pass recall from 95.0\% to 95.4\%, although the perfect page-category accuracy behind that result was measured on the same simulated catalog the fix was written for, so what carries over to real traffic is the rule rather than the number. Second, testing on real registry data changed the data itself. The registry lists some businesses under several NPIs (58 of 800, or 7\%, were duplicates of another practice in the same city), and two identical names tie so that the research agent can never pick either, so the table builder now merges them into one practice with every NPI kept. Real registry names also carry legal suffixes, initials and conjunctions, so obvious matches failed; normalizing them raised correct matches from 63.1\% to 91.5\% on real NPI names with no wrong matches. Third, the simulation showed that unresolved identity rather than the gate's rules is the main bottleneck, since 103 of 309 future converters (33.3\%) failed the gate first on identity, which is what led to the review queue that now keeps 300 of the 2,000 simulated visitors who would otherwise have been dropped.
+Testing did not merely confirm the design; it changed it several times, as Figure~\ref{fig:iter} shows. The first page taxonomy let 15.7\% of identified browsers through the gate, because a blog post about pricing looked like a pricing page and a careers posting for a billing specialist looked like a billing page. Classifying pages by site section before keywords reduced browser false passes to 0\% and raised should-pass recall from 95.0\% to 95.4\%, although the perfect page-category accuracy behind that result was measured on the same simulated catalog the fix was written for, so what carries over to real traffic is the rule rather than the number. Second, testing on real registry data changed the data itself. The registry lists some businesses under several NPIs (58 of 800, or 7\%, were duplicates of another practice in the same city), and two identical names tie so that the research agent can never pick either, so the table builder now merges them into one practice with every NPI kept. Real registry names also carry legal suffixes, initials and conjunctions, so obvious matches failed; normalizing them raised correct matches from 63.1\% to 91.5\% on real NPI names, with no wrong matches among practices that are in the directory (queries for absent practices are discussed below). Third, the simulation showed that unresolved identity rather than the gate's rules is the main bottleneck, since 103 of 309 future converters (33.3\%) failed the gate first on identity, which is what led to the review queue that now keeps 300 of the 2,000 simulated visitors who would otherwise have been dropped.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.88\textwidth]{chart-iteration.pdf}
+\includegraphics[width=0.8\textwidth]{chart-iteration.pdf}
 \caption{Three design changes driven by testing. The gate and review results use 2,000 simulated visitors; the matching result uses queries generated from real NPI registry names.}
 \label{fig:iter}
 \end{figure}
@@ -266,20 +267,20 @@ The matching cutoff is itself a trade-off, and Figure~\ref{fig:match} shows wher
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.5\textwidth]{chart-matching.pdf}
+\includegraphics[width=0.45\textwidth]{chart-matching.pdf}
 \caption{Correct matches against false matches on held-out practices, by automatic-match cutoff.}
 \label{fig:match}
 \end{figure}
 
 \subsection{Estimated business impact}
 
-Assuming the measured case's time per lead and conversion rate hold, most of the value comes from reach: with the automated steps an SDR spends about 14.6 minutes per lead instead of 30, so the same 12 SDRs can work about 1,031 leads a month instead of 500. Applying only the model's small edge over the points table (1.03$\times$) gives about 77 new practices a month instead of 36, and applying the full 2.72$\times$ lift gives about 202, or roughly \$5.9 million to \$23.9 million in added contract value a year at \$12,000 per practice. Since the high estimate assumes today's leads are no better than random, which is unlikely, the low estimate is the more defensible figure.
+Assuming the measured case's time per lead and conversion rate hold, most of the value comes from reach: with the automated steps an SDR spends about 14.6 minutes per lead instead of 30, so the same 12 SDRs can work about 1,031 leads a month instead of 500. Applying only the model's small edge over the points table (1.03$\times$) gives about 77 new practices a month instead of 36, and applying the full 2.72$\times$ lift gives about 202, or roughly \$5.9 million to \$23.9 million in added contract value a year at \$12,000 per practice. Since the high estimate assumes today's leads are no better than random, which is unlikely, the low estimate is the more defensible figure, though even it assumes that doubling the number of leads each SDR works leaves the conversion rate unchanged, which we have not tested; read both as sizing arithmetic rather than a forecast.
 
 \section{Ethical considerations}
 
 The first ethical constraint is privacy, and the design keeps patient data out by construction rather than by policy. Only public business facts reach a model, namely the NPI registry, a practice's own homepage and company-level visit behavior; the writer is never given an NPI, an email address or anything about patients, and code rejects any draft that mentions patient information. This is also what keeps outreach a CAN-SPAM matter rather than a HIPAA one, which is why every email carries a postal address and an opt-out. The remaining gap is at ingestion: the visit endpoint relies on the caller's assertion that the data has been scrubbed and stops any visit not marked that way before research can run, but no scrubber exists yet, so the system must not receive real visit data until one does.
 
-The second is accountability. No AI sends anything; a named SDR approves every email, the sales manager can audit every decision together with the chance and points that were on screen, and two people cannot decide the same lead at once. Code also guards against the failure LLMs are best known for, inventing facts, by rejecting any EHR or provider count that is not on the record. Explainability supports the same goal, since a rep who can see that a score rests on a demo-page visit and a matching EHR is in a position to disagree with it, and the points table beside the model makes such disagreement visible.
+The second is accountability. No AI sends anything; a named SDR approves every email (or sends it back with a note), the sales manager can audit every decision together with the chance and points that were on screen, and two people cannot decide the same lead at once. Code also guards against the failure LLMs are best known for, inventing facts, by rejecting any EHR or provider count that is not on the record. Explainability supports the same goal, since a rep who can see that a score rests on a demo-page visit and a matching EHR is in a position to disagree with it, and the points table beside the model makes such disagreement visible.
 
 The third concerns fairness in who gets contacted. A model that learns which practices convert will, by design, deprioritize the practices that converted less, and in our model that includes solo practices ($\times$0.60) and some specialties. With real data, such patterns could reflect where the product happened to be sold before rather than where it would help, and could steer a seller away from small or rural practices that have the fewest alternatives. Since our labels currently come from a rule we wrote, the model encodes our own assumptions; once real outcomes exist, the score's error rates should be checked by practice size, specialty and region before it is relied on.
 
@@ -289,17 +290,41 @@ Finally, visitor identification should stay at the company level, with the track
 
 The largest limitation is that every outcome is simulated. The scorer learns a rule we wrote, the visits come from personas we defined with assumed identification rates, and the gate's zero false-pass rate was measured on the same URL catalog its fix was written for, so none of these numbers are evidence of real-world performance. The second limitation is integration. The research agent and the LangGraph graph work together and have tests for every outcome, but the web app does not call them yet, so the demo matches practices by exact local name instead of researching them. The NPI table also contains no EHR or website data, so the homepage check needs a separately supplied and validated domain, and 2.4\% of queries for practices missing from the table still match the wrong business.
 
-Several further pieces are designed but not built, and each follows the architecture notes: connecting the orchestration graph to the web app with per-step traces and retries, an ingestion-time patient-data scrubber and an approved identity source, a single Claude call that summarizes a visitor's intent, retraining on SDR approvals and rejections through the same scorecard, and Claude's own ranking of the held-out leads as a benchmark row, which would finally answer the proposal's question of whether transparent ML outranks an LLM's judgment. The deployed demo also rebuilds its database on a cold start, so decisions can reset between visits.
+Several further pieces are designed but not built, and each follows the architecture notes: connecting the orchestration graph to the web app with per-step traces and retries, an ingestion-time patient-data scrubber and an approved identity source, a single Claude call that summarizes a visitor's intent, retraining on SDR approvals and rejections through the same scorecard, and Claude's own ranking of the held-out leads as a benchmark row, which would finally answer the proposal's question of whether transparent ML outranks an LLM's judgment. The rewrite loop and send-back are off or unavailable unless Claude writes the drafts and the loop is configured, so what a given deployment exercises depends on its settings; sending is limited to a test mailbox or a dry-run outbox; and the feedback summary describes SDR decisions without feeding them back into the scorer. The deployed demo also rebuilds its database on a cold start, so decisions can reset between visits.
 
 \section{Conclusions}
 
-LeadFinder shows that most of a sales-prospecting pipeline does not need an LLM, and that the parts that do are safer when they are bounded and checked by code. The gate, the matching safeguards, the draft checks and the orchestration are plain rules; a transparent logistic regression ranks the leads with a 2.72$\times$ lift and honest chances on simulated data; Claude is used where language and judgment matter, writing on request and researching under a ten-call cap; and a person decides every email. Testing changed the design and the data several times, each time in a way that reasoning alone would not have found. Assuming the next goal is evidence that the system works on real sales, the work that matters most is not a better model but real inputs: a scrubbed visit feed, the research path wired into the app, and SDR decisions flowing back as labels, so that the comparison with an LLM's judgment can finally be run on outcomes that are not our own.
-
-\section*{AI attribution}\label{sec:ai-attribution}
-
-This report was written by Claude (Anthropic's Claude Opus 5.5, through Claude Code), including its prose, tables, diagrams and charts, and the demo screenshots were captured by Claude from a local run of the application. It is based on the team's inputs and information: the brainstorm and proposal documents, the project's code and commit history, the evaluation and matching reports, the course rubric, and the presentation deck. Much of that material was itself produced with AI rather than independently by the team. Most of the inputs in the brainstorm were generated with AI, the code underlying the demo, including the application, the scoring model, the research agent, the orchestration graph and the evaluation tooling, was written largely with AI coding assistants, and the presentation deck and parts of the project documentation were drafted with Claude. The report therefore largely restates and synthesizes content that originated with AI, directed, reviewed and integrated by the team. Figures and results were checked against the running application, the test suite and the generated evaluation reports, and the team remains responsible for the accuracy of the final submission.
+LeadFinder shows that most of a sales-prospecting pipeline does not need an LLM, and that the parts that do are safer when they are bounded and checked by code. The gate, the matching safeguards, the draft checks and the orchestration are plain rules; a transparent logistic regression ranks the leads with a 2.72$\times$ lift and honest chances on simulated data; Claude is used where language and judgment matter, writing on request and researching under a ten-call cap; and a person decides every email. Assuming the next goal is evidence that the system works on real sales, the work that matters most is not a better model but real inputs: a scrubbed visit feed, the research path wired into the app, and SDR decisions flowing back as labels, so that the comparison with an LLM's judgment can finally be run on outcomes that are not our own.
 
 \appendix
+\section{Team contributions}
+\label{sec:team}
+
+Table~\ref{tab:team} records who built what, from the repository's commit history and the owner assignments in its README. Commit authorship is a partial record: the report and its figures were committed by Sasha, and the outreach loop was committed under a Claude Code identity from Gabriel's branch. Each member's individual contribution statement and reflection is submitted separately, as the assignment asks.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Main contributions by team member.}
+\label{tab:team}
+\begin{tabularx}{\textwidth}{@{}P{2.9cm}L@{}}
+\toprule
+Member & Main contributions \\
+\midrule
+Ashwin Prajeeth & The web application and its deployment: FastAPI service, SQLite storage, logins and roles, the trained scoring model and its simulated history, the writer and draft checks, the audit log, SMTP test-mailbox sending, the Vercel deployment and the tutorial video \\
+Sasha Shkolnikov & The visit-intent gate and taxonomy v2, the identity-review queue and shared visit handoff, the first bounded research module, seeded demo cases, and this report with its figures \\
+Daniel Akinwale & The NPI practice table of 742 real practices and its directory adapter, the match cutoffs, and running the orchestration's research step offline against that table \\
+Hanna Malet & The persona visit simulator and the evaluation of the gate, the page taxonomy and practice matching \\
+Gabriel Maurad & Outreach: the draft rewrite loop, SDR send-back, the dry-run outbox and the feedback summary \\
+Mahika Arora & The LangGraph orchestration (routing, approval pause, outcomes) and its tests, using the NPI table as the research directory, a real-practice pipeline test, and final integration: merging the report and outreach changes and the fixes for the merge that broke the lead pages \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{AI attribution}\label{sec:ai-attribution}
+
+This report was first written by Claude (Anthropic's Claude Opus 5.5, through Claude Code), including its prose, tables, diagrams and charts, and the demo screenshots were captured by Claude from a local run of the application. The revision for final submission, which updated it for the merged outreach code, corrected the matching claim, added the team-contributions section and qualified the business-impact estimate, was made by Claude Sonnet 5.5 through Claude Code at Mahika Arora's request, working from the repository on master. It is based on the team's inputs and information: the brainstorm and proposal documents, the project's code and commit history, the evaluation and matching reports, the course rubric, and the presentation deck. Much of that material was itself produced with AI rather than independently by the team. Most of the inputs in the brainstorm were generated with AI, the code underlying the demo, including the application, the scoring model, the research agent, the orchestration graph and the evaluation tooling, was written largely with AI coding assistants, and the presentation deck and parts of the project documentation were drafted with Claude. The report therefore largely restates and synthesizes content that originated with AI, directed, reviewed and integrated by the team. Numerical results come from the generated evaluation reports and benchmark in the repository; for the final revision the business-impact arithmetic was recomputed and statements about the orchestration and outreach code were checked against the source on master. The team remains responsible for the accuracy of the final submission.
+
 \section{The hand-set points table}
 \label{app:points}
 
@@ -344,7 +369,7 @@ demo-v6 & 5,600 & 77.9\% & 0.810 & 0.656 & 1.7 pts & Live \\
 
 \section{Reproducing the results}
 
-{\sloppy The demo screenshots were taken from a fresh local database with the template writer, following the run instructions in the repository's README; a narrated two-minute tutorial of the demo is in \code{docs/leadfinder-tutorial.mp4}. The test suite runs with \code{python -m pytest -q}. The gate, taxonomy and matching evaluation is produced by \code{python -m leadfinder.evaluation --n 2000 --seed 42}, which writes \code{docs/evaluation-report.md}, and matching on real NPI names by \code{python -m leadfinder.evaluation.npi\_match --seed 42}, which writes \code{docs/npi-match-report.md}. Charts and diagrams are in \code{docs/report-assets/}. This report is typeset from \code{docs/technical-report/technical-report.tex} with \code{tectonic}.\par}
+{\sloppy The demo screenshots were taken from a fresh local database with the template writer, following the run instructions in the repository's README; a narrated two-minute tutorial of the demo is in \code{docs/leadfinder-tutorial.mp4}. The test suite runs with \code{python -m pytest -q}. The gate, taxonomy and matching evaluation is produced by \code{python -m leadfinder.evaluation --n 2000 --seed 42}, which writes \code{docs/evaluation-report.md}, and matching on real NPI names by \code{python -m leadfinder.evaluation.npi\_match --seed 42}, which writes \code{docs/npi-match-report.md}. The system prompts for the writer and the research agent are the \code{SYSTEM} and \code{RESEARCH\_SYSTEM} constants in \code{src/leadfinder/writer.py} and \code{research.py}. Charts and diagrams are in \code{docs/report-assets/}. This report is typeset from \code{docs/technical-report/technical-report.tex} with \code{tectonic} or \code{pdflatex}.\par}
 
 
 \end{document}
