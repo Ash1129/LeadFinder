@@ -28,7 +28,7 @@ as AuxoCase (the palette and type of ashwinprajeeth.com, light and dark themes),
 - **Working in the deployed app:** visit-intent gate and identity review queue, trained scoring model beside a hand-set points table, call brief and Claude-written email on request, code checks on every draft, SDR approve/edit/reject with an audit log, and sending to a test mailbox only.
 - **Built and tested, not called by the app:** the bounded Claude research agent over 742 real NPI practices and the LangGraph orchestration (checkpointing, an approval pause, a two-revision cap, seven end states). Both run and are covered by tests, but FastAPI/SQLite does not invoke them yet.
 - **Not built:** an ingestion-time patient-data scrubber, a Claude intent summary, retraining on SDR decisions, and an LLM-judgment row in the benchmark. Every conversion label is simulated, so results compare scorers with one another and are not a forecast of real sales.
-- **Not merged:** the outreach revision loop, send-back and dry-run outbox are on the branch `gabriel/outreach`.
+- **Outreach loop (in the app):** the draft, check and revise loop (at most two revisions), the SDR's send-back with a note, a dry-run outbox (`LEADFINDER_SENDER=dry-run`), and an outreach feedback summary on the audit page. None of it retrains the model.
 - **Tests:** `python -m pytest -q`. The evaluation reports regenerate with `python -m leadfinder.evaluation --n 2000 --seed 42` and `python -m leadfinder.evaluation.npi_match --seed 42`.
 
 ### AI use and attribution
@@ -85,8 +85,8 @@ therefore needs a separately supplied, validated domain.
   whether/how to consume inferred visit hints and research facts, and how unknown EHR, partial research, and
   ambiguous candidates affect scores and reasons.
 - **Gabriel (@gabrielmaurad) — outreach:** use sourced research facts; confirm draft checks/revisions and approval
-  feedback. Sending goes only to a test mailbox; the revision loop and send-back are on the unmerged branch
-  `gabriel/outreach`.
+  feedback. Sending goes only to a test mailbox or a dry-run outbox; the revision loop and send-back are in
+  `src/leadfinder/revision.py`.
 - **Mahika (@ma2255-cu) — orchestration:** integrate the LangGraph prototype with FastAPI/SQLite and persisted
   review outcomes; confirm checkpointing, traces, retries, and routing for `human_review`, `partial`, and `failed`
   outcomes after owners confirm the input/output contracts. Do not send unresolved identities to research or

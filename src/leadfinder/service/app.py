@@ -213,7 +213,7 @@ def create_app(db_path=DEFAULT_DB, demo: Optional[bool] = None, writer: Optional
                     problems=outreach.check(d["subject"], d["body"]) if drafted else [],
                     token=lead_token(conn, d["id"]), reject_reasons=REJECT_REASONS, stale=False, done="", wrote="",
                     write_error="", blocked=False, now=time.time(),
-                    sent=next((h for h in history if h["action"] == "sent"), None), send_error="")
+                    sent=next((h for h in history if h["action"] == "sent"), None))
         return TEMPLATES.TemplateResponse(request, "lead.html", ctx(request, **(base | kw)), status_code=status_code)
 
     def review_row(review_id: int):
